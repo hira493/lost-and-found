@@ -28,6 +28,10 @@ The admin token is sent to the server as a bearer token. Do not expose it in pub
 
 Only Docker Desktop is needed: no Node.js or MongoDB install on the PC.
 
+**New to Docker?** Read [DOCKER.md](DOCKER.md): a step-by-step guide to how the containers work, how to select each database, the demo steps and common viva questions.
+
+**Database package:** [database/campusfind-database.zip](database/campusfind-database.zip) contains an export of the CampusFind database plus its scripts. See [DOCKER.md, section 8](DOCKER.md#8-the-database-package-zip).
+
 ### How it is organised
 
 ```
@@ -51,6 +55,8 @@ Only Docker Desktop is needed: no Node.js or MongoDB install on the PC.
 | `compose.yaml` | Starts the **app** and **MongoDB** as separate containers on one network, plus the one-time **seed**. |
 | `campusfind/` | Eman's database scripts: `seed.js` (collections, validation, sample data), `add_data.js` (40 more items), `queries.js` (all project queries). |
 | `.dockerignore` | Files that are never copied into the image (`node_modules`, `.env`, `.git`). |
+| `database/` | The database package zip, `export-database.ps1` to rebuild it, and `RESTORE.txt` with restore steps. |
+| `DOCKER.md` | Beginner guide to the Docker setup and the viva demo. |
 
 There are two databases in the one MongoDB container:
 

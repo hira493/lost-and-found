@@ -1,0 +1,49 @@
+CampusFind - Database package
+=============================
+
+What is inside
+--------------
+dump/campusfind/       Eman's CampusFind database (users, items, activity_log),
+                       exported with mongodump. Includes the collection
+                       validation rules and indexes.
+                       (dump/lost_and_found/ is only there if the zip was made
+                       with -IncludeWebsite: it holds the website's posts.)
+scripts/seed.js        Creates the collections, validation rules and sample data.
+scripts/add_data.js    Adds 40 more sample items.
+scripts/queries.js     All project queries. In mongosh: load("queries.js"), then menu()
+
+The same database can be rebuilt in two ways: restore the dump, or run the scripts.
+
+
+Option 1 - Restore the dump (exact copy of the data)
+---------------------------------------------------
+Needs MongoDB Database Tools (mongorestore). Unzip, open a terminal in this folder:
+
+    mongorestore --drop dump
+
+Into the project's Docker container instead (project must be running):
+
+    docker cp dump lostfound-mongo:/tmp/dump
+    docker exec lostfound-mongo mongorestore --drop /tmp/dump
+
+--drop replaces existing collections with the ones in the package.
+
+
+Option 2 - Rebuild from the scripts
+-----------------------------------
+In mongosh, from this folder:
+
+    load("scripts/seed.js")
+    load("scripts/add_data.js")
+    load("scripts/queries.js")
+    menu()
+
+Note: the transaction queries (report_lost, report_found, rollback_demo) need
+MongoDB running as a replica set. The project's Docker setup already does this.
+
+
+Check that it worked
+--------------------
+    use campusfind
+    db.users.countDocuments()    // 7
+    db.items.countDocuments()    // 52

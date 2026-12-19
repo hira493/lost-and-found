@@ -24,15 +24,90 @@ The only application dependency is the official MongoDB Node.js driver.
 
 The admin token is sent to the server as a bearer token. Do not expose it in public client code or commit it to source control.
 
-## Run with Docker Compose
+## Run with Docker (recommended for the demo)
 
-Copy `.env.example` to `.env` and set a long random `ADMIN_TOKEN`, then run:
+Only Docker Desktop is needed: no Node.js or MongoDB install on the PC.
 
-```sh
-docker compose up --build
+### How it is organised
+
+```
+                 docker compose up --build
+                            |
+     +----------------------+----------------------+
+     |                      |                      |
+ [ app ]                [ mongo ]              [ seed ]
+ lostfound-app          lostfound-mongo        lostfound-seed
+ Node.js website        MongoDB 7 server       runs once, loads
+ built from Dockerfile  official mongo image   campusfind/*.js
+ port 3000  -------->   port 27017             into mongo, exits
+                        (27018 on your PC)
+                            |
+                     volume: mongodb_data   (data is kept)
 ```
 
-The application listens on port 3000. Compose runs MongoDB separately and persists its data in a named volume on that machine. A fresh clone starts with an empty database; this setup does not automatically restore a `mongodump`.
+| File | What it does |
+| --- | --- |
+| `Dockerfile` | Recipe for the **app** image: Node.js + `server.js` + `public/`. No database inside. |
+| `compose.yaml` | Starts the **app** and **MongoDB** as separate containers on one network, plus the one-time **seed**. |
+| `campusfind/` | Eman's database scripts: `seed.js` (collections, validation, sample data), `add_data.js` (40 more items), `queries.js` (all project queries). |
+| `.dockerignore` | Files that are never copied into the image (`node_modules`, `.env`, `.git`). |
+
+There are two databases in the one MongoDB container:
+
+- `campusfind`: Eman's database project (users, items, activity_log), loaded automatically.
+- `lost_and_found`: used by the website; it starts empty and fills as reports are posted.
+
+The MongoDB container runs as a one-member **replica set** (`rs0`), because MongoDB transactions (`report_lost`, `report_found` and `rollback_demo` in `queries.js`) only work on a replica set.
+
+### Demo steps
+
+```sh
+# 1. Start everything (first time downloads images, takes a few minutes)
+docker compose up --build -d
+
+# 2. Show the running containers
+docker compose ps
+
+# 3. Show that the seed container loaded the CampusFind data
+docker compose logs seed
+
+# 4. Open the website
+#    http://localhost:3000         (public board)
+#    http://localhost:3000/admin   (admin token: admin123)
+
+# 5. Open the MongoDB shell inside the database container
+docker compose exec mongo mongosh campusfind
+```
+
+Inside that mongosh shell:
+
+```js
+load("/campusfind/queries.js")
+menu()              // lists all commands
+counts()
+top_category()
+recovery_rate()
+index_proof()
+rollback_demo()     // transaction that fails and rolls back
+show dbs            // shows both campusfind and lost_and_found
+```
+
+To connect MongoDB Compass from your PC, use `mongodb://localhost:27018/?directConnection=true`.
+
+### Useful commands
+
+| Command | Effect |
+| --- | --- |
+| `docker compose logs -f app` | Watch the website's log |
+| `docker compose down` | Stop and remove the containers; the data stays in the volume |
+| `docker compose down -v` | Also delete the data; the next `up` loads fresh CampusFind data |
+| `docker compose up --build -d` | Rebuild after changing `server.js` or `public/` |
+
+The demo admin token is `admin123`. To change it, create a `.env` file containing `ADMIN_TOKEN=your-secret` before running `docker compose up`.
+
+The seed only runs when the `campusfind` database is empty, so restarting does not erase data added during the demo.
+
+### App only, with an external MongoDB
 
 To run only the application container and connect to an existing MongoDB instance, set `MONGODB_URI`, `MONGODB_DATABASE`, and `ADMIN_TOKEN` in `.env`, then run:
 

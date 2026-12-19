@@ -1,8 +1,30 @@
-const reportForm = document.querySelector("#report-form");
-const formMessage = document.querySelector("#form-message");
-const listMessage = document.querySelector("#list-message");
-const itemsList = document.querySelector("#items-list");
-const typeFilter = document.querySelector("#type-filter");
+const $ = (selector) => document.querySelector(selector);
+
+const reportForm = $("#report-form");
+const formMessage = $("#form-message");
+const listMessage = $("#list-message");
+const itemsList = $("#items-list");
+const searchInput = $("#search");
+const categoryFilter = $("#category-filter");
+const tabs = document.querySelectorAll(".tab");
+const photoInput = reportForm.elements.photo;
+const photoPreview = $("#photo-preview");
+const dropzone = $("#dropzone");
+const dropzoneText = $("#dropzone-text");
+const claimDialog = $("#claim-dialog");
+const claimForm = $("#claim-form");
+const claimMessage = $("#claim-message");
+const toast = $("#toast");
+
+let allItems = [];
+let activeType = "";
+let claimItemId = null;
+
+const categoryIcons = {
+  electronics: "💻", phone: "📱", accessories: "👜", documents: "📄", document: "📄", id: "🪪",
+  books: "📚", book: "📚", stationery: "✏️", clothing: "🧥", keys: "🔑", key: "🔑", bags: "🎒",
+  bag: "🎒", wallet: "👛", jewelry: "💍", jewellery: "💍", sports: "⚽", bottle: "🧴"
+};
 
 function element(tag, className, value) {
   const node = document.createElement(tag);
@@ -11,98 +33,148 @@ function element(tag, className, value) {
   return node;
 }
 
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
+function categoryIcon(category = "") {
+  const key = category.toLowerCase().trim();
+  return categoryIcons[key] || categoryIcons[key.replace(/s$/, "")] || "📦";
+}
+
+function formatDate(item) {
+  const value = item.eventDate || item.createdAt;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value || "";
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+function showToast(message, kind = "success") {
+  toast.textContent = message;
+  toast.className = `toast show toast-${kind}`;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => { toast.className = "toast"; }, 3500);
+}
+
 function itemCard(item) {
-  const card = element("article", "item-card");
-  const top = element("div", "card-topline");
-  top.append(element("span", `badge badge-${item.type}`, item.type === "lost" ? "Lost" : "Found"));
-  top.append(element("span", "item-date", item.eventDate || new Date(item.createdAt).toLocaleDateString()));
-  card.append(top);
+  const card = element("article", `item-card type-${item.type}`);
+
+  const media = element("div", "card-media");
   if (item.photoUrl) {
     const image = element("img", "item-photo");
     image.src = item.photoUrl;
     image.alt = `Photo of ${item.title}`;
     image.loading = "lazy";
-    card.append(image);
+    media.append(image);
+  } else {
+    media.append(element("span", "card-emoji", categoryIcon(item.category)));
   }
-  card.append(element("h3", "", item.title));
-  card.append(element("p", "item-category", item.category));
-  card.append(element("p", "item-description", item.description));
-  const attributes = element("div", "item-attributes");
-  attributes.append(element("span", "", `⌖ ${item.location}`));
-  if (item.color) attributes.append(element("span", "", `Color: ${item.color}`));
-  card.append(attributes);
+  media.append(element("span", `badge badge-${item.type}`, item.type === "lost" ? "Lost" : "Found"));
+  if (item.status !== "open") media.append(element("span", `status-chip status-${item.status}`, item.status));
+  card.append(media);
+
+  const body = element("div", "card-body");
+  body.append(element("p", "item-category", item.category));
+  body.append(element("h3", "item-title", item.title));
+  body.append(element("p", "item-description", item.description));
+
+  const meta = element("div", "item-meta");
+  const location = element("span");
+  location.append(icon("pin"), document.createTextNode(item.location));
+  const date = element("span");
+  date.append(icon("cal"), document.createTextNode(formatDate(item)));
+  meta.append(location, date);
+  if (item.color) {
+    const color = element("span");
+    color.append(icon("palette"), document.createTextNode(item.color));
+    meta.append(color);
+  }
+  body.append(meta);
+
   if (item.type === "found" && item.status === "open") {
-    const button = element("button", "button button-outline", "This might be mine");
+    const button = element("button", "button button-outline button-block", "This might be mine");
     button.type = "button";
-    button.addEventListener("click", () => showClaimForm(card, item._id));
-    card.append(button);
-  } else if (item.status !== "open") {
-    card.append(element("span", "status-label", item.status));
+    button.addEventListener("click", () => openClaim(item));
+    body.append(button);
   }
+  card.append(body);
   return card;
 }
 
-function showClaimForm(card, itemId) {
-  if (card.querySelector(".claim-form")) return;
-  const form = element("form", "claim-form");
-  const name = element("input");
-  name.name = "name";
-  name.placeholder = "Your name";
-  name.required = true;
-  const email = element("input");
-  email.name = "email";
-  email.type = "email";
-  email.placeholder = "Your email";
-  email.required = true;
-  const message = element("textarea");
-  message.name = "message";
-  message.placeholder = "Tell us how you can identify this item";
-  message.required = true;
-  const submit = element("button", "button button-dark", "Submit claim");
-  submit.type = "submit";
-  const feedback = element("p", "form-message");
-  feedback.setAttribute("role", "status");
-  form.append(name, email, message, submit, feedback);
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    feedback.textContent = "Submitting…";
-    const payload = Object.fromEntries(new FormData(form));
-    try {
-      const response = await fetch(`/api/items/${encodeURIComponent(itemId)}/claims`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Claim could not be submitted");
-      feedback.textContent = result.message;
-      submit.disabled = true;
-    } catch (error) {
-      feedback.textContent = error.message;
-    }
+function updateStats() {
+  const count = (fn) => allItems.filter(fn).length;
+  $("#stat-total").textContent = allItems.length;
+  $("#stat-lost").textContent = count((i) => i.type === "lost");
+  $("#stat-found").textContent = count((i) => i.type === "found");
+  $("#stat-returned").textContent = count((i) => i.status === "returned");
+}
+
+function updateCategories() {
+  const current = categoryFilter.value;
+  const categories = [...new Set(allItems.map((i) => i.category.trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  categoryFilter.replaceChildren(new Option("All categories", ""));
+  for (const category of categories) categoryFilter.append(new Option(category, category));
+  if (categories.includes(current)) categoryFilter.value = current;
+}
+
+function render() {
+  const query = searchInput.value.trim().toLowerCase();
+  const category = categoryFilter.value;
+  const visible = allItems.filter((item) => {
+    if (activeType && item.type !== activeType) return false;
+    if (category && item.category.trim() !== category) return false;
+    if (!query) return true;
+    return [item.title, item.description, item.category, item.location, item.color]
+      .some((field) => (field || "").toLowerCase().includes(query));
   });
-  card.append(form);
+  itemsList.replaceChildren(...visible.map(itemCard));
+  if (!allItems.length) listMessage.textContent = "No reports yet. Be the first to post one.";
+  else if (!visible.length) listMessage.textContent = "No reports match your search.";
+  else listMessage.textContent = `Showing ${visible.length} of ${allItems.length} report${allItems.length === 1 ? "" : "s"}`;
 }
 
 async function loadItems() {
   listMessage.textContent = "Loading reports…";
-  itemsList.replaceChildren();
-  const query = typeFilter.value ? `?type=${encodeURIComponent(typeFilter.value)}` : "";
   try {
-    const response = await fetch(`/api/items${query}`);
+    const response = await fetch("/api/items");
     const reports = await response.json();
     if (!response.ok) throw new Error(reports.error || "Reports could not be loaded");
-    if (!reports.length) {
-      listMessage.textContent = "No reports yet. Be the first to post one.";
-      return;
-    }
-    listMessage.textContent = "";
-    for (const report of reports) itemsList.append(itemCard(report));
+    allItems = reports;
+    updateStats();
+    updateCategories();
+    render();
   } catch (error) {
     listMessage.textContent = error.message;
   }
 }
 
+/* ---------- Filters ---------- */
+for (const tab of tabs) {
+  tab.addEventListener("click", () => {
+    activeType = tab.dataset.type;
+    for (const t of tabs) {
+      t.classList.toggle("active", t === tab);
+      t.setAttribute("aria-selected", String(t === tab));
+    }
+    render();
+  });
+}
+searchInput.addEventListener("input", render);
+categoryFilter.addEventListener("change", render);
+
+$("#hero-search").addEventListener("submit", (event) => {
+  event.preventDefault();
+  searchInput.value = $("#hero-query").value;
+  render();
+  $("#board").scrollIntoView({ behavior: "smooth" });
+});
+
+/* ---------- Photo picker ---------- */
 function readPhoto(file) {
   return new Promise((resolve, reject) => {
     if (!file) return resolve(null);
@@ -114,14 +186,57 @@ function readPhoto(file) {
   });
 }
 
+function showPreview() {
+  const file = photoInput.files[0];
+  if (!file) {
+    photoPreview.hidden = true;
+    photoPreview.removeAttribute("src");
+    dropzoneText.hidden = false;
+    dropzone.classList.remove("has-photo");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    photoPreview.src = reader.result;
+    photoPreview.hidden = false;
+    dropzoneText.hidden = true;
+    dropzone.classList.add("has-photo");
+  };
+  reader.readAsDataURL(file);
+}
+
+photoInput.addEventListener("change", showPreview);
+for (const name of ["dragenter", "dragover"]) {
+  dropzone.addEventListener(name, (event) => { event.preventDefault(); dropzone.classList.add("dragging"); });
+}
+for (const name of ["dragleave", "drop"]) {
+  dropzone.addEventListener(name, () => dropzone.classList.remove("dragging"));
+}
+dropzone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  if (event.dataTransfer.files.length) {
+    photoInput.files = event.dataTransfer.files;
+    showPreview();
+  }
+});
+
+/* ---------- Report form ---------- */
 reportForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  formMessage.className = "form-message";
+  if (!reportForm.checkValidity()) {
+    reportForm.classList.add("submitted");
+    formMessage.textContent = "Please fill in all required fields.";
+    formMessage.classList.add("error");
+    reportForm.querySelector(":invalid")?.focus();
+    return;
+  }
   const submit = reportForm.querySelector('button[type="submit"]');
   submit.disabled = true;
   formMessage.textContent = "Publishing…";
   try {
     const values = Object.fromEntries(new FormData(reportForm));
-    values.photo = await readPhoto(reportForm.elements.photo.files[0]);
+    values.photo = await readPhoto(photoInput.files[0]);
     const response = await fetch("/api/items", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -130,14 +245,57 @@ reportForm.addEventListener("submit", async (event) => {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Report could not be published");
     reportForm.reset();
-    formMessage.textContent = "Your report is live. Thank you for helping.";
+    reportForm.classList.remove("submitted");
+    showPreview();
+    formMessage.textContent = "";
+    showToast("Your report is live. Thank you for helping!");
     await loadItems();
+    $("#board").scrollIntoView({ behavior: "smooth" });
   } catch (error) {
     formMessage.textContent = error.message;
+    formMessage.classList.add("error");
   } finally {
     submit.disabled = false;
   }
 });
 
-typeFilter.addEventListener("change", loadItems);
+/* ---------- Claim dialog ---------- */
+function openClaim(item) {
+  claimItemId = item._id;
+  claimForm.reset();
+  claimMessage.textContent = "";
+  claimMessage.className = "form-message";
+  claimForm.querySelector('button[type="submit"]').disabled = false;
+  $("#claim-title").textContent = item.title;
+  claimDialog.showModal();
+}
+
+$("#claim-close").addEventListener("click", () => claimDialog.close());
+claimDialog.addEventListener("click", (event) => {
+  if (event.target === claimDialog) claimDialog.close();
+});
+
+claimForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = claimForm.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  claimMessage.className = "form-message";
+  claimMessage.textContent = "Submitting…";
+  try {
+    const response = await fetch(`/api/items/${encodeURIComponent(claimItemId)}/claims`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.fromEntries(new FormData(claimForm)))
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Claim could not be submitted");
+    claimDialog.close();
+    showToast(result.message || "Claim submitted for admin review");
+  } catch (error) {
+    claimMessage.textContent = error.message;
+    claimMessage.classList.add("error");
+    submit.disabled = false;
+  }
+});
+
 loadItems();

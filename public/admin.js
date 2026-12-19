@@ -1,7 +1,21 @@
-const loginForm = document.querySelector("#admin-login");
-const tokenInput = document.querySelector("#admin-token");
-const adminMessage = document.querySelector("#admin-message");
-const adminItems = document.querySelector("#admin-items");
+const $ = (selector) => document.querySelector(selector);
+
+const loginView = $("#login-view");
+const dashboard = $("#dashboard");
+const loginForm = $("#admin-login");
+const tokenInput = $("#admin-token");
+const loginMessage = $("#login-message");
+const adminMessage = $("#admin-message");
+const adminItems = $("#admin-items");
+const searchInput = $("#admin-search");
+const tabs = document.querySelectorAll(".tab");
+const logoutButton = $("#logout");
+const toast = $("#toast");
+
+const STATUSES = ["open", "matched", "returned", "closed"];
+let token = "";
+let allItems = [];
+let activeStatus = "";
 
 function element(tag, className, value) {
   const node = document.createElement(tag);
@@ -10,49 +24,101 @@ function element(tag, className, value) {
   return node;
 }
 
-function createReport(item, token) {
-  const card = element("article", "admin-card");
-  const heading = element("div", "admin-card-heading");
-  heading.append(element("span", `badge badge-${item.type}`, item.type));
-  heading.append(element("h2", "", item.title));
-  card.append(heading);
-  card.append(element("p", "muted", `${item.category} · ${item.location}${item.eventDate ? ` · ${item.eventDate}` : ""}`));
-  card.append(element("p", "", item.description));
-  card.append(element("p", "admin-contact", `Reporter: ${item.contactEmail}`));
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
+function showToast(message, kind = "success") {
+  toast.textContent = message;
+  toast.className = `toast show toast-${kind}`;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => { toast.className = "toast"; }, 3000);
+}
+
+function formatDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value || "";
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+const pendingClaims = (item) => (item.claims || []).filter((c) => c.status === "pending").length;
+
+function createReport(item) {
+  const card = element("article", `admin-card status-border-${item.status}`);
+
+  const head = element("div", "admin-card-head");
+  const badges = element("div", "badges");
+  badges.append(element("span", `badge badge-${item.type}`, item.type));
+  badges.append(element("span", `status-chip status-${item.status}`, item.status));
+  head.append(badges);
+  head.append(element("span", "muted small", `Posted ${formatDate(item.createdAt)}`));
+  card.append(head);
+
+  const main = element("div", "admin-card-main");
   if (item.photoUrl) {
     const image = element("img", "admin-photo");
     image.src = item.photoUrl;
     image.alt = `Photo of ${item.title}`;
     image.loading = "lazy";
-    card.append(image);
+    main.append(image);
   }
+  const info = element("div", "admin-info");
+  info.append(element("p", "item-category", item.category));
+  info.append(element("h2", "item-title", item.title));
+  info.append(element("p", "item-description", item.description));
+  const meta = element("div", "item-meta");
+  const location = element("span");
+  location.append(icon("pin"), document.createTextNode(item.location));
+  meta.append(location);
+  if (item.eventDate) {
+    const date = element("span");
+    date.append(icon("cal"), document.createTextNode(formatDate(item.eventDate)));
+    meta.append(date);
+  }
+  const mail = element("a", "mail-link");
+  mail.href = `mailto:${item.contactEmail}`;
+  mail.append(icon("mail"), document.createTextNode(item.contactEmail));
+  meta.append(mail);
+  info.append(meta);
+  main.append(info);
+  card.append(main);
+
   if (item.claims && item.claims.length) {
-    const claimsHeading = element("h3", "", `Claims (${item.claims.length})`);
-    card.append(claimsHeading);
+    const claims = element("details", "claims");
+    claims.open = pendingClaims(item) > 0;
+    claims.append(element("summary", "", `Claims (${item.claims.length})`));
     for (const claim of item.claims) {
-      const claimBox = element("div", "claim-review");
-      claimBox.append(element("strong", "", claim.name));
-      claimBox.append(element("p", "muted", claim.email));
-      claimBox.append(element("p", "", claim.message));
-      claimBox.append(element("small", "", `Claim status: ${claim.status}`));
-      card.append(claimBox);
+      const box = element("div", "claim-review");
+      const top = element("div", "claim-top");
+      top.append(element("strong", "", claim.name));
+      top.append(element("span", `status-chip claim-${claim.status}`, claim.status));
+      box.append(top);
+      const mailLink = element("a", "mail-link", claim.email);
+      mailLink.href = `mailto:${claim.email}`;
+      box.append(mailLink);
+      box.append(element("p", "", claim.message));
+      if (claim.createdAt) box.append(element("small", "muted", formatDate(claim.createdAt)));
+      claims.append(box);
     }
+    card.append(claims);
   }
+
   const statusForm = element("form", "status-form");
-  const label = element("label", "", "Status");
+  const label = element("label", "field", "Update status");
   const select = element("select");
   select.name = "status";
-  for (const status of ["open", "matched", "returned", "closed"]) {
-    const option = element("option", "", status);
-    option.value = status;
-    option.selected = status === item.status;
+  for (const status of STATUSES) {
+    const option = new Option(status[0].toUpperCase() + status.slice(1), status, false, status === item.status);
     select.append(option);
   }
   label.append(select);
-  const save = element("button", "button button-dark", "Save status");
+  const save = element("button", "button button-primary", "Save");
   save.type = "submit";
-  const feedback = element("span", "form-message");
-  statusForm.append(label, save, feedback);
+  statusForm.append(label, save);
   statusForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     save.disabled = true;
@@ -64,10 +130,12 @@ function createReport(item, token) {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Status could not be updated");
-      feedback.textContent = "Saved";
+      Object.assign(item, result);
+      showToast(`"${item.title}" marked as ${item.status}`);
+      updateStats();
+      render();
     } catch (error) {
-      feedback.textContent = error.message;
-    } finally {
+      showToast(error.message, "error");
       save.disabled = false;
     }
   });
@@ -75,33 +143,88 @@ function createReport(item, token) {
   return card;
 }
 
-async function loadAdminItems(token) {
+function updateStats() {
+  $("#a-total").textContent = allItems.length;
+  $("#a-open").textContent = allItems.filter((i) => i.status === "open").length;
+  $("#a-claims").textContent = allItems.reduce((sum, i) => sum + pendingClaims(i), 0);
+  $("#a-returned").textContent = allItems.filter((i) => i.status === "returned").length;
+}
+
+function render() {
+  const query = searchInput.value.trim().toLowerCase();
+  const visible = allItems.filter((item) => {
+    if (activeStatus === "claims" && !(item.claims || []).length) return false;
+    if (activeStatus && activeStatus !== "claims" && item.status !== activeStatus) return false;
+    if (!query) return true;
+    return [item.title, item.description, item.category, item.location, item.contactEmail]
+      .some((field) => (field || "").toLowerCase().includes(query));
+  });
+  adminItems.replaceChildren(...visible.map(createReport));
+  if (!allItems.length) adminMessage.textContent = "No reports have been submitted yet.";
+  else if (!visible.length) adminMessage.textContent = "No reports match this filter.";
+  else adminMessage.textContent = `Showing ${visible.length} of ${allItems.length} report(s)`;
+}
+
+async function loadAdminItems() {
   adminMessage.textContent = "Loading reports…";
-  adminItems.replaceChildren();
+  const response = await fetch("/api/admin/items", { headers: { Authorization: `Bearer ${token}` } });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Reports could not be loaded");
+  allItems = result;
+  updateStats();
+  render();
+}
+
+async function signIn(value) {
+  token = value;
+  loginMessage.className = "form-message";
+  loginMessage.textContent = "Signing in…";
   try {
-    const response = await fetch("/api/admin/items", { headers: { Authorization: `Bearer ${token}` } });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Reports could not be loaded");
-    if (!result.length) {
-      adminMessage.textContent = "No reports have been submitted yet.";
-      return;
-    }
-    adminMessage.textContent = `${result.length} report(s)`;
-    for (const item of result) adminItems.append(createReport(item, token));
+    await loadAdminItems();
+    sessionStorage.setItem("adminToken", token);
+    loginView.hidden = true;
+    dashboard.hidden = false;
+    logoutButton.hidden = false;
+    loginMessage.textContent = "";
   } catch (error) {
-    adminMessage.textContent = error.message;
+    sessionStorage.removeItem("adminToken");
+    loginView.hidden = false;
+    dashboard.hidden = true;
+    loginMessage.textContent = error.message;
+    loginMessage.classList.add("error");
   }
 }
 
 loginForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const token = tokenInput.value;
-  sessionStorage.setItem("adminToken", token);
-  loadAdminItems(token);
+  signIn(tokenInput.value);
 });
+
+logoutButton.addEventListener("click", () => {
+  sessionStorage.removeItem("adminToken");
+  token = "";
+  allItems = [];
+  tokenInput.value = "";
+  dashboard.hidden = true;
+  loginView.hidden = false;
+  logoutButton.hidden = true;
+});
+
+$("#refresh").addEventListener("click", () => {
+  loadAdminItems().then(() => showToast("Reports refreshed")).catch((error) => showToast(error.message, "error"));
+});
+
+for (const tab of tabs) {
+  tab.addEventListener("click", () => {
+    activeStatus = tab.dataset.status;
+    for (const t of tabs) t.classList.toggle("active", t === tab);
+    render();
+  });
+}
+searchInput.addEventListener("input", render);
 
 const savedToken = sessionStorage.getItem("adminToken");
 if (savedToken) {
   tokenInput.value = savedToken;
-  loadAdminItems(savedToken);
+  signIn(savedToken);
 }

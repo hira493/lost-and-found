@@ -3,69 +3,178 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f5f1">
-  <title>Lost &amp; Found</title>
+  <meta name="theme-color" content="#14213d">
+  <title>CampusFind · Lost &amp; Found</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.9 1.8-1.8 0-1.4-1.2-1.6-1.2-2.8 0-1 .8-1.6 1.8-1.6h2.1a4 4 0 0 0 4-4c0-3.9-3.8-6.8-8.5-6.8Z"/><circle cx="7.8" cy="11" r="1"/><circle cx="10.5" cy="7.6" r="1"/><circle cx="14.8" cy="7.8" r="1"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5.5-5.5 4 4 2.5-2.5 4.5 4.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  </svg>
+
   <header class="site-header">
-    <a class="brand" href="/">Foundry <span>community lost &amp; found</span></a>
-    <a class="admin-link" href="/admin">Admin</a>
+    <div class="header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"><svg><use href="#i-search"/></svg></span>
+        <span class="brand-text">CampusFind<small>Lost &amp; Found</small></span>
+      </a>
+      <nav class="nav">
+        <a href="#board">Browse</a>
+        <a href="#how">How it works</a>
+        <a class="nav-admin" href="/admin"><svg><use href="#i-shield"/></svg>Admin</a>
+        <a class="button button-primary button-sm" href="#report"><svg><use href="#i-plus"/></svg>Post a report</a>
+      </nav>
+    </div>
   </header>
+
   <main>
     <section class="hero">
-      <p class="eyebrow">A little help goes a long way</p>
-      <h1>Lost something?<br><span>Found something?</span></h1>
-      <p class="hero-copy">Post a report, browse recent finds, and help belongings make their way home.</p>
-      <a class="button button-dark" href="#report">Post a report <span aria-hidden="true">↓</span></a>
-    </section>
-
-    <section class="report-section" id="report">
-      <div>
-        <p class="eyebrow">Start here</p>
-        <h2>Share the details.</h2>
-        <p class="muted">Your email stays private and is only used to help coordinate a return.</p>
-      </div>
-      <form id="report-form" class="form-grid">
-        <label>I'm reporting
-          <select name="type" required>
-            <option value="lost">Something I lost</option>
-            <option value="found">Something I found</option>
-          </select>
-        </label>
-        <label>Item name<input name="title" maxlength="100" placeholder="e.g. Blue water bottle" required></label>
-        <label>Category<input name="category" maxlength="60" placeholder="e.g. Accessories" required></label>
-        <label>Color<input name="color" maxlength="60" placeholder="e.g. Navy blue"></label>
-        <label>Where was it lost or found?<input name="location" maxlength="120" placeholder="Building, room, or area" required></label>
-        <label>Date<input name="eventDate" type="date"></label>
-        <label class="full-width">Description<textarea name="description" rows="3" maxlength="1000" placeholder="Distinctive details that can help identify it" required></textarea></label>
-        <label class="full-width">Photo (optional, max 5 MB)
-          <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
-        </label>
-        <label class="full-width">Your email<input name="contactEmail" type="email" maxlength="254" placeholder="you@example.com" required></label>
-        <div class="full-width form-action">
-          <button class="button button-dark" type="submit">Publish report</button>
-          <p id="form-message" class="form-message" role="status"></p>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="pill">Campus lost &amp; found board</p>
+          <h1>Lost something?<br><span>Let's get it back.</span></h1>
+          <p class="lead">Post what you lost or found on campus, browse recent reports, and claim items that belong to you.</p>
+          <form class="hero-search" id="hero-search" role="search">
+            <svg><use href="#i-search"/></svg>
+            <input id="hero-query" type="search" placeholder="Search wallet, keys, ID card…" aria-label="Search reports">
+            <button class="button button-primary" type="submit">Search</button>
+          </form>
         </div>
-      </form>
+        <div class="stats" aria-label="Board statistics">
+          <div class="stat"><strong id="stat-total">0</strong><span>Total reports</span></div>
+          <div class="stat stat-lost"><strong id="stat-lost">0</strong><span>Lost items</span></div>
+          <div class="stat stat-found"><strong id="stat-found">0</strong><span>Found items</span></div>
+          <div class="stat stat-returned"><strong id="stat-returned">0</strong><span>Returned home</span></div>
+        </div>
+      </div>
     </section>
 
-    <section class="listings-section">
-      <div class="section-heading">
-        <div><p class="eyebrow">Community board</p><h2>Recent reports</h2></div>
-        <label class="filter-label">Show
-          <select id="type-filter">
-            <option value="">All reports</option>
-            <option value="lost">Lost items</option>
-            <option value="found">Found items</option>
-          </select>
-        </label>
+    <section class="how" id="how">
+      <div class="container">
+        <div class="section-title center">
+          <p class="eyebrow">How it works</p>
+          <h2>Three simple steps</h2>
+        </div>
+        <ol class="steps">
+          <li><span class="step-num">1</span><h3>Post a report</h3><p>Describe the item, where and when. Add a photo if you have one.</p></li>
+          <li><span class="step-num">2</span><h3>Claim a found item</h3><p>See your item on the board? Tell us a detail only the owner would know.</p></li>
+          <li><span class="step-num">3</span><h3>Admin verifies</h3><p>An admin reviews the claim and marks the item matched and returned.</p></li>
+        </ol>
       </div>
-      <p id="list-message" class="muted" role="status">Loading reports…</p>
-      <div id="items-list" class="items-grid"></div>
+    </section>
+
+    <section class="board" id="board">
+      <div class="container">
+        <div class="board-head">
+          <div class="section-title">
+            <p class="eyebrow">Community board</p>
+            <h2>Recent reports</h2>
+          </div>
+          <div class="toolbar">
+            <div class="tabs" role="tablist" aria-label="Filter by type">
+              <button type="button" class="tab active" data-type="" role="tab" aria-selected="true">All</button>
+              <button type="button" class="tab" data-type="lost" role="tab" aria-selected="false">Lost</button>
+              <button type="button" class="tab" data-type="found" role="tab" aria-selected="false">Found</button>
+            </div>
+            <label class="search-box">
+              <svg><use href="#i-search"/></svg>
+              <input id="search" type="search" placeholder="Search reports" aria-label="Search reports">
+            </label>
+            <select id="category-filter" aria-label="Filter by category">
+              <option value="">All categories</option>
+            </select>
+          </div>
+        </div>
+        <p id="list-message" class="list-message" role="status">Loading reports…</p>
+        <div id="items-list" class="items-grid"></div>
+      </div>
+    </section>
+
+    <section class="report" id="report">
+      <div class="container report-inner">
+        <div class="report-side">
+          <p class="eyebrow">Start here</p>
+          <h2>Report an item</h2>
+          <p class="muted">Fill in the details below. Your report appears on the board right away.</p>
+          <ul class="checklist">
+            <li><svg><use href="#i-check"/></svg>Your email stays private: only the admin sees it.</li>
+            <li><svg><use href="#i-check"/></svg>Add unique details like stickers, scratches or contents.</li>
+            <li><svg><use href="#i-check"/></svg>Photos help a lot (JPG, PNG, WEBP or GIF, max 5 MB).</li>
+          </ul>
+        </div>
+
+        <form id="report-form" class="card form-card" novalidate>
+          <div class="segmented" role="radiogroup" aria-label="Report type">
+            <label><input type="radio" name="type" value="lost" checked><span>I lost something</span></label>
+            <label><input type="radio" name="type" value="found"><span>I found something</span></label>
+          </div>
+
+          <div class="form-grid">
+            <label class="field">Item name *<input name="title" maxlength="100" placeholder="e.g. Black leather wallet" required></label>
+            <label class="field">Category *
+              <input name="category" maxlength="60" placeholder="e.g. Accessories" list="category-options" required>
+              <datalist id="category-options">
+                <option value="Electronics"><option value="Accessories"><option value="Documents"><option value="Books"><option value="Clothing"><option value="Keys"><option value="Bags"><option value="Other">
+              </datalist>
+            </label>
+            <label class="field">Color<input name="color" maxlength="60" placeholder="e.g. Navy blue"></label>
+            <label class="field">Date<input name="eventDate" type="date"></label>
+            <label class="field full">Location *<input name="location" maxlength="120" placeholder="Building, room or area, e.g. Library 2nd floor" required></label>
+            <label class="field full">Description *<textarea name="description" rows="3" maxlength="1000" placeholder="Distinctive details that can help identify it" required></textarea></label>
+
+            <div class="field full">
+              <span>Photo (optional)</span>
+              <label class="dropzone" id="dropzone">
+                <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+                <img id="photo-preview" class="photo-preview" alt="Selected photo preview" hidden>
+                <span class="dropzone-text" id="dropzone-text"><svg><use href="#i-image"/></svg><b>Click to choose a photo</b><small>or drag and drop it here</small></span>
+              </label>
+            </div>
+
+            <label class="field full">Your email *<input name="contactEmail" type="email" maxlength="254" placeholder="you@campus.edu" required></label>
+          </div>
+
+          <div class="form-action">
+            <button class="button button-primary button-lg" type="submit">Publish report</button>
+            <p id="form-message" class="form-message" role="status"></p>
+          </div>
+        </form>
+      </div>
     </section>
   </main>
-  <footer><span>Foundry</span><span>Look out for one another.</span></footer>
+
+  <dialog id="claim-dialog" class="dialog">
+    <form id="claim-form" class="dialog-body">
+      <button type="button" class="icon-button dialog-close" id="claim-close" aria-label="Close"><svg><use href="#i-x"/></svg></button>
+      <p class="eyebrow">Claim this item</p>
+      <h3 id="claim-title">Item</h3>
+      <p class="muted">Tell the admin something only the owner would know. They will contact you by email.</p>
+      <label class="field">Your name *<input name="name" maxlength="100" required></label>
+      <label class="field">Your email *<input name="email" type="email" maxlength="254" required></label>
+      <label class="field">How can you identify it? *<textarea name="message" rows="4" maxlength="1000" placeholder="e.g. There is a blue sticker inside and my student card is in it" required></textarea></label>
+      <div class="form-action">
+        <button class="button button-primary" type="submit">Submit claim</button>
+        <p id="claim-message" class="form-message" role="status"></p>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span class="brand-text">CampusFind<small>Lost &amp; Found</small></span>
+      <span>Look out for one another.</span>
+    </div>
+  </footer>
 </body>
 </html>

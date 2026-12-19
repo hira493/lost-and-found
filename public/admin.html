@@ -3,28 +3,90 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Admin · Lost &amp; Found</title>
+  <meta name="theme-color" content="#14213d">
+  <title>Admin · CampusFind</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/admin.js" defer></script>
 </head>
-<body>
+<body class="admin-body">
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16l-4-4 4-4M5 12h11"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></symbol>
+  </svg>
+
   <header class="site-header">
-    <a class="brand" href="/">Foundry <span>community lost &amp; found</span></a>
-    <a class="admin-link" href="/">Public board</a>
+    <div class="header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"><svg><use href="#i-search"/></svg></span>
+        <span class="brand-text">CampusFind<small>Admin panel</small></span>
+      </a>
+      <nav class="nav">
+        <a href="/">Public board</a>
+        <button type="button" class="button button-ghost button-sm" id="logout" hidden><svg><use href="#i-logout"/></svg>Log out</button>
+      </nav>
+    </div>
   </header>
-  <main class="admin-main">
-    <section class="admin-intro">
-      <p class="eyebrow">Administration</p>
-      <h1>Manage reports.</h1>
-      <p class="muted">Review submissions and claims, then update an item's status.</p>
+
+  <main class="container admin-main">
+    <section id="login-view" class="login-view">
+      <form id="admin-login" class="card login-card">
+        <span class="login-icon"><svg><use href="#i-shield"/></svg></span>
+        <h1>Admin sign in</h1>
+        <p class="muted">Enter the admin token to review reports and claims.</p>
+        <label class="field">Admin token<input id="admin-token" type="password" autocomplete="current-password" required></label>
+        <button class="button button-primary button-lg button-block" type="submit">Sign in</button>
+        <p id="login-message" class="form-message" role="status"></p>
+      </form>
     </section>
-    <form id="admin-login" class="admin-login">
-      <label>Admin token<input id="admin-token" type="password" autocomplete="current-password" required></label>
-      <button class="button button-dark" type="submit">Load reports</button>
-    </form>
-    <p id="admin-message" class="form-message" role="status"></p>
-    <div id="admin-items" class="admin-items"></div>
+
+    <section id="dashboard" class="dashboard" hidden>
+      <div class="dash-head">
+        <div>
+          <p class="eyebrow">Administration</p>
+          <h1>Manage reports</h1>
+        </div>
+        <button type="button" class="button button-ghost" id="refresh"><svg><use href="#i-refresh"/></svg>Refresh</button>
+      </div>
+
+      <div class="stats stats-admin">
+        <div class="stat"><strong id="a-total">0</strong><span>Total reports</span></div>
+        <div class="stat stat-open"><strong id="a-open">0</strong><span>Open</span></div>
+        <div class="stat stat-claims"><strong id="a-claims">0</strong><span>Pending claims</span></div>
+        <div class="stat stat-returned"><strong id="a-returned">0</strong><span>Returned</span></div>
+      </div>
+
+      <div class="toolbar admin-toolbar">
+        <div class="tabs" role="tablist" aria-label="Filter by status">
+          <button type="button" class="tab active" data-status="">All</button>
+          <button type="button" class="tab" data-status="open">Open</button>
+          <button type="button" class="tab" data-status="claims">Has claims</button>
+          <button type="button" class="tab" data-status="matched">Matched</button>
+          <button type="button" class="tab" data-status="returned">Returned</button>
+          <button type="button" class="tab" data-status="closed">Closed</button>
+        </div>
+        <label class="search-box">
+          <svg><use href="#i-search"/></svg>
+          <input id="admin-search" type="search" placeholder="Search title, email, location" aria-label="Search reports">
+        </label>
+      </div>
+
+      <p id="admin-message" class="list-message" role="status"></p>
+      <div id="admin-items" class="admin-items"></div>
+    </section>
   </main>
-  <footer><span>Foundry</span><span>Administration</span></footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span class="brand-text">CampusFind<small>Administration</small></span>
+      <span>Keep the admin token private.</span>
+    </div>
+  </footer>
 </body>
 </html>

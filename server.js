@@ -19,6 +19,10 @@ const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp", "ima
 const client = new MongoClient(mongoUri);
 let items;
 
+// Simple counters for Prometheus (read at GET /metrics).
+const startedAt = Date.now();
+const requestCounts = new Map(); // "GET 200" -> number of requests
+
 function sendJson(response, status, payload) {
   response.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
@@ -139,6 +143,23 @@ function sendPhoto(response, photo) {
 async function handleRequest(request, response) {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
   const route = url.pathname;
+
+  // Health checks used by Docker and Kubernetes probes.
+  // /healthz = the process is alive.  /readyz = the database also answers.
+  if (request.method === "GET" && route === "/healthz") {
+    sendJson(response, 200, { status: "ok" });
+    return;
+  }
+  if (request.method === "GET" && route === "/readyz") {
+    await client.db(databaseName).command({ ping: 1 });
+    sendJson(response, 200, { status: "ready" });
+    return;
+  }
+  if (request.method === "GET" && route === "/metrics") {
+    response.writeHead(200, { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" });
+    response.end(metricsText());
+    return;
+  }
 
   if (request.method === "GET" && route === "/") return servePage(response, "index.html");
   if (request.method === "GET" && route === "/admin") return servePage(response, "admin.html");
@@ -267,11 +288,33 @@ async function handleRequest(request, response) {
   sendJson(response, 404, { error: "Not found" });
 }
 
-async function start() {
-  await client.connect();
-  items = client.db(databaseName).collection("items");
-  await items.createIndex({ type: 1, status: 1, createdAt: -1 });
-  const server = http.createServer((request, response) => {
+function metricsText() {
+  const lines = [
+    "# HELP campusfind_http_requests_total HTTP requests handled, by method and status code.",
+    "# TYPE campusfind_http_requests_total counter"
+  ];
+  for (const [key, count] of requestCounts) {
+    const [method, code] = key.split(" ");
+    lines.push(`campusfind_http_requests_total{method="${method}",code="${code}"} ${count}`);
+  }
+  const memory = process.memoryUsage();
+  lines.push(
+    "# HELP campusfind_process_resident_memory_bytes Memory used by the Node.js process.",
+    "# TYPE campusfind_process_resident_memory_bytes gauge",
+    `campusfind_process_resident_memory_bytes ${memory.rss}`,
+    "# HELP campusfind_process_uptime_seconds Seconds since the app started.",
+    "# TYPE campusfind_process_uptime_seconds gauge",
+    `campusfind_process_uptime_seconds ${Math.round((Date.now() - startedAt) / 1000)}`
+  );
+  return lines.join("\n") + "\n";
+}
+
+function createServer() {
+  return http.createServer((request, response) => {
+    response.on("finish", () => {
+      const key = `${request.method} ${response.statusCode}`;
+      requestCounts.set(key, (requestCounts.get(key) || 0) + 1);
+    });
     handleRequest(request, response).catch((error) => {
       if (!response.headersSent) {
         sendJson(response, error.status || 500, { error: error.status ? error.message : "Internal server error" });
@@ -281,12 +324,37 @@ async function start() {
       if (!error.status) console.error("Request failed:", error);
     });
   });
+}
+
+async function start() {
+  await client.connect();
+  items = client.db(databaseName).collection("items");
+  await items.createIndex({ type: 1, status: 1, createdAt: -1 });
+  const server = createServer();
   server.listen(port, "0.0.0.0", () => {
     console.log(`Lost and Found listening on port ${port}`);
   });
+  // Kubernetes sends SIGTERM before stopping a pod: finish open requests, then exit.
+  process.on("SIGTERM", () => {
+    server.close(() => client.close().finally(() => process.exit(0)));
+  });
 }
 
-start().catch((error) => {
-  console.error("Could not start the application:", error);
-  process.exitCode = 1;
-});
+// Run the server only when started with "node server.js".
+// The unit tests import this file and use a fake database instead.
+if (require.main === module) {
+  start().catch((error) => {
+    console.error("Could not start the application:", error);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = {
+  text,
+  getPhoto,
+  publicItem,
+  adminItem,
+  metricsText,
+  createServer,
+  setItemsCollection: (collection) => { items = collection; }
+};

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Smoke test for the running Docker stack (docker compose up).
-# Used by the CI pipeline (.github/workflows/ci.yml). Can also be run locally:
+# Used by the CI pipelines (Jenkinsfile and .github/workflows/ci.yml). Can also be run locally:
 #     bash scripts/smoke-test.sh
 # Set SKIP_WRITE=1 to skip the test that posts a report (keeps your local data clean).
 
@@ -23,6 +23,10 @@ done
 # Responses are saved in variables before checking them: piping curl straight
 # into "grep -q" can fail under pipefail when grep stops reading early.
 has() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
+
+# 0. Health check used by Docker and Kubernetes
+health=$(curl -fs "$BASE_URL/healthz") || fail "GET /healthz"
+has "$health" '"ok"' && ok "health check answers" || fail "health check content"
 
 # 1. Pages load
 page=$(curl -fs "$BASE_URL/") || fail "public board page"

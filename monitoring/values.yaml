@@ -1,0 +1,41 @@
+# Helm values for the kube-prometheus-stack chart (Prometheus + Grafana).
+# Kept small so it fits on one VM next to the app.
+grafana:
+  service:
+    type: NodePort
+    nodePort: 30300          # Grafana at http://<vm-ip>:30300
+  # The admin password is NOT stored here: install-monitoring.sh creates it as a Secret.
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  sidecar:
+    dashboards:
+      enabled: true          # loads monitoring/campusfind-dashboard.yaml automatically
+      searchNamespace: ALL
+
+prometheus:
+  prometheusSpec:
+    retention: 3d
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+    # Also scrape the CampusFind pods (they expose /metrics; see k8s/app.yaml annotations)
+    additionalScrapeConfigs:
+      - job_name: campusfind-app
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: { names: [campusfind] }
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: "true"
+          - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+
+alertmanager:
+  enabled: false

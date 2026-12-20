@@ -1,0 +1,40 @@
+# Grafana dashboard for CampusFind, loaded automatically by the Grafana sidecar
+# (it picks up ConfigMaps that have the label grafana_dashboard: "1").
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: campusfind-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  campusfind.json: |
+    {
+      "title": "CampusFind - App and Resource Use",
+      "uid": "campusfind",
+      "timezone": "browser",
+      "refresh": "10s",
+      "time": { "from": "now-30m", "to": "now" },
+      "panels": [
+        { "type": "stat", "title": "Running app pods", "gridPos": { "x": 0, "y": 0, "w": 6, "h": 5 },
+          "targets": [ { "expr": "count(kube_pod_status_ready{namespace=\"campusfind\", pod=~\"campusfind-app.*\", condition=\"true\"} == 1)" } ] },
+        { "type": "stat", "title": "Pod restarts (self-healing)", "gridPos": { "x": 6, "y": 0, "w": 6, "h": 5 },
+          "targets": [ { "expr": "sum(kube_pod_container_status_restarts_total{namespace=\"campusfind\"})" } ] },
+        { "type": "stat", "title": "HTTP requests (total)", "gridPos": { "x": 12, "y": 0, "w": 6, "h": 5 },
+          "targets": [ { "expr": "sum(campusfind_http_requests_total)" } ] },
+        { "type": "stat", "title": "Server errors (5xx)", "gridPos": { "x": 18, "y": 0, "w": 6, "h": 5 },
+          "targets": [ { "expr": "sum(campusfind_http_requests_total{code=~\"5..\"}) or vector(0)" } ] },
+        { "type": "timeseries", "title": "Requests per second", "gridPos": { "x": 0, "y": 5, "w": 12, "h": 8 },
+          "targets": [ { "expr": "sum by (code) (rate(campusfind_http_requests_total[1m]))", "legendFormat": "{{code}}" } ] },
+        { "type": "timeseries", "title": "CPU use per pod (cores)", "gridPos": { "x": 12, "y": 5, "w": 12, "h": 8 },
+          "targets": [ { "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"campusfind\", container!=\"\"}[2m]))", "legendFormat": "{{pod}}" } ] },
+        { "type": "timeseries", "title": "Memory use per pod", "gridPos": { "x": 0, "y": 13, "w": 12, "h": 8 },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "targets": [ { "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"campusfind\", container!=\"\"})", "legendFormat": "{{pod}}" } ] },
+        { "type": "timeseries", "title": "Node CPU and memory use (%)", "gridPos": { "x": 12, "y": 13, "w": 12, "h": 8 },
+          "fieldConfig": { "defaults": { "unit": "percent" } },
+          "targets": [
+            { "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[2m])))", "legendFormat": "CPU" },
+            { "expr": "100 * (1 - avg(node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes))", "legendFormat": "Memory" } ] }
+      ]
+    }

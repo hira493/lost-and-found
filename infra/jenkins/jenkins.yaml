@@ -39,7 +39,7 @@ jobs:
               }
             }
             scriptPath('Jenkinsfile')
-            lightweight(true)
+            lightweight(false)
           }
         }
       }

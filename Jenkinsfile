@@ -1,18 +1,19 @@
 // CampusFind - Jenkins declarative pipeline
 //
 // Flow: GitHub push -> Checkout -> Unit tests -> Build image -> Integration test
-//       -> Push image to GHCR -> Deploy to Kubernetes (k3s on the Azure VM) -> Verify
+//       -> Push image to the registry -> Deploy to Kubernetes (k3s on the Azure VM) -> Verify
 //
-// Jenkins needs (set up by infra/vm-setup.sh):
-//   - Docker and kubectl on the Jenkins machine, with a kubeconfig for the "jenkins" user
-//   - Credential "ghcr-credentials" (Username + Password): GitHub username + a token
-//     with write:packages. It is stored in Jenkins, never in this repository.
+// Jenkins runs on the Azure VM (set up by infra/vm-setup.sh and infra/jenkins/setup-jenkins.sh):
+//   - Docker and kubectl are installed, and the "jenkins" user has its own kubeconfig
+//   - Images go to the private registry on the VM (localhost:5000, reachable only from
+//     the VM itself), which Kubernetes pulls from. No registry password is needed, so
+//     no secret is stored in Jenkins or in this repository.
 
 pipeline {
   agent any
 
   environment {
-    IMAGE      = 'ghcr.io/hira493/lost-and-found'
+    IMAGE      = 'localhost:5000/campusfind'
     APP_URL    = 'http://localhost'          // k3s ServiceLB publishes the app on port 80
   }
 
@@ -73,24 +74,15 @@ pipeline {
     stage('Push image') {
       when { expression { env.GIT_BRANCH in ['main', 'origin/main'] } }
       steps {
-        withCredentials([usernamePassword(credentialsId: 'ghcr-credentials',
-                                          usernameVariable: 'REG_USER',
-                                          passwordVariable: 'REG_TOKEN')]) {
-          sh '''
-            echo "$REG_TOKEN" | docker login ghcr.io -u "$REG_USER" --password-stdin
-            docker push "$IMAGE:$TAG"
-            docker push "$IMAGE:latest"
-          '''
-        }
+        sh 'docker push "$IMAGE:$TAG" && docker push "$IMAGE:latest"'
       }
-      post { always { sh 'docker logout ghcr.io || true' } }
     }
 
     stage('Deploy to Kubernetes') {
       when { expression { env.GIT_BRANCH in ['main', 'origin/main'] } }
       steps {
         // Rolling update to the image of this exact commit; waits until the new pods are ready.
-        sh 'IMAGE_TAG="$TAG" bash scripts/k8s-deploy.sh'
+        sh 'IMAGE_REPO="$IMAGE" IMAGE_TAG="$TAG" bash scripts/k8s-deploy.sh'
       }
       post {
         // If the new version never becomes ready, roll back to the last working one.

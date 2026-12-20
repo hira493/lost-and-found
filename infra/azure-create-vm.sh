@@ -49,7 +49,7 @@ for loc in $CANDIDATES; do
       if echo "$AVAILABLE" | grep -qx "$size"; then LOCATION_FOUND=$loc; SIZE_FOUND=$size; break 3; fi
     done
     if [ -z "${SIZE:-}" ]; then   # none of the preferred ones: take any 2 vCPU size with this RAM
-      LOCATION_FOUND=$loc; SIZE_FOUND=$(echo "$AVAILABLE" | grep -v -i -E 'promo|_p[0-9]|ps_v|pls_v|pds_v' | head -1)
+      LOCATION_FOUND=$loc; SIZE_FOUND=$(echo "$AVAILABLE" | grep -v -E 'Promo|^Standard_[A-Za-z]+[0-9]+[a-z]*p' | head -1)
       [ -n "$SIZE_FOUND" ] && break 2
     fi
   done

@@ -17,12 +17,15 @@ MY_IP="${MY_IP:-$(curl -s https://api.ipify.org)}"   # SSH and Jenkins are opene
 
 az group create --name "$RG" --location "$LOCATION" --output table
 
-# Password login is disabled; an SSH key pair is created in ~/.ssh if you do not have one.
+# Password login is disabled. Give your own public key in SSH_PUBKEY, or a key pair
+# is created in ~/.ssh of the machine running this script.
+if [ -n "${SSH_PUBKEY:-}" ]; then KEY_ARGS=(--ssh-key-values "$SSH_PUBKEY"); else KEY_ARGS=(--generate-ssh-keys); fi
+
 az vm create \
   --resource-group "$RG" --name "$VM" \
   --image Ubuntu2204 --size "$SIZE" \
   --admin-username "$ADMIN_USER" \
-  --authentication-type ssh --generate-ssh-keys \
+  --authentication-type ssh "${KEY_ARGS[@]}" \
   --public-ip-sku Standard \
   --nsg-rule NONE \
   --custom-data infra/vm-setup.sh \

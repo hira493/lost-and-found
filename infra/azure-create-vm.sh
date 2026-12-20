@@ -15,27 +15,47 @@ MY_IP="${MY_IP:-$(curl -s https://api.ipify.org)}"   # SSH and Jenkins are opene
 
 # --- Pick a region and VM size that this subscription can really use ---
 # Student subscriptions allow only some regions (Azure Policy), and a size can be
-# sold out in a region. We want 2 vCPUs and 8 GB RAM for k3s + Jenkins + monitoring.
-PREFERRED_LOCATIONS="centralindia southindia uaenorth eastasia southeastasia westeurope northeurope eastus eastus2 westus2"
-PREFERRED_SIZES="Standard_B2ms Standard_B2as_v2 Standard_D2as_v5 Standard_D2s_v5 Standard_D2s_v3 Standard_B2s"
+# sold out in a region. We want 2 vCPUs and 8 GB RAM (4 GB at least) for
+# k3s + Jenkins + monitoring.
+PREFERRED_LOCATIONS="centralindia uaenorth indiasouthcentral southindia malaysiawest koreacentral southeastasia eastasia westeurope eastus"
+PREFERRED_SIZES="Standard_B2ms Standard_B2as_v2 Standard_D2as_v5 Standard_D2s_v5 Standard_D2as_v6 Standard_D2s_v6 Standard_D2ads_v6 Standard_D2s_v3"
 
 ALLOWED=$(az policy assignment list --query "[].parameters.listOfAllowedLocations.value[]" -o tsv 2>/dev/null | tr '[:upper:]' '[:lower:]' | sort -u || true)
-CANDIDATES=""
-for loc in ${LOCATION:-$PREFERRED_LOCATIONS}; do
-  if [ -z "$ALLOWED" ] || echo "$ALLOWED" | grep -qx "$loc"; then CANDIDATES="$CANDIDATES $loc"; fi
-done
-[ -n "$ALLOWED" ] && echo "Regions allowed by the subscription policy: $(echo $ALLOWED)"
+if [ -n "${LOCATION:-}" ]; then
+  CANDIDATES="$LOCATION"
+elif [ -n "$ALLOWED" ]; then
+  echo "Regions allowed by the subscription policy: $(echo $ALLOWED)"
+  CANDIDATES=""
+  for loc in $PREFERRED_LOCATIONS; do echo "$ALLOWED" | grep -qx "$loc" && CANDIDATES="$CANDIDATES $loc"; done
+  for loc in $ALLOWED; do case " $CANDIDATES " in *" $loc "*) ;; *) CANDIDATES="$CANDIDATES $loc" ;; esac; done
+else
+  CANDIDATES="$PREFERRED_LOCATIONS"
+fi
+
+# sizes with 2 vCPUs and the given RAM that have no restriction for this subscription
+sizes_with() {  # location memoryGB
+  az vm list-skus --location "$1" --resource-type virtualMachines \
+    --query "[?length(restrictions)==\`0\` && capabilities[?name=='vCPUs' && value=='2'] && capabilities[?name=='MemoryGB' && value=='$2']].name" \
+    -o tsv 2>/dev/null || true
+}
 
 LOCATION_FOUND=""; SIZE_FOUND=""
 for loc in $CANDIDATES; do
   echo "Checking VM sizes in $loc ..."
-  AVAILABLE=$(az vm list-skus --location "$loc" --resource-type virtualMachines \
-              --query "[?length(restrictions)==\`0\`].name" -o tsv 2>/dev/null || true)
-  for size in ${SIZE:-$PREFERRED_SIZES}; do
-    if echo "$AVAILABLE" | grep -qx "$size"; then LOCATION_FOUND=$loc; SIZE_FOUND=$size; break 2; fi
+  for mem in 8 4; do
+    AVAILABLE=$(sizes_with "$loc" "$mem")
+    [ -z "$AVAILABLE" ] && continue
+    for size in ${SIZE:-$PREFERRED_SIZES}; do
+      if echo "$AVAILABLE" | grep -qx "$size"; then LOCATION_FOUND=$loc; SIZE_FOUND=$size; break 3; fi
+    done
+    if [ -z "${SIZE:-}" ]; then   # none of the preferred ones: take any 2 vCPU size with this RAM
+      LOCATION_FOUND=$loc; SIZE_FOUND=$(echo "$AVAILABLE" | grep -v -i -E 'promo|_p[0-9]|ps_v|pls_v|pds_v' | head -1)
+      [ -n "$SIZE_FOUND" ] && break 2
+    fi
   done
+  echo "  nothing suitable in $loc"
 done
-if [ -z "$LOCATION_FOUND" ]; then
+if [ -z "$SIZE_FOUND" ]; then
   echo "No suitable VM size found. Try: LOCATION=<region> SIZE=<size> bash infra/azure-create-vm.sh" >&2
   exit 1
 fi

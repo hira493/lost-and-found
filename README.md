@@ -123,6 +123,19 @@ docker compose -f compose.external-db.yaml up --build
 
 This is useful for a hosted MongoDB cluster or a MongoDB server on another machine. The standard `compose.yaml` always starts its own MongoDB container.
 
+## CI/CD
+
+GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on every push and pull request to `main`:
+
+1. **Build and test:** installs the dependencies, checks the JavaScript syntax, builds the Docker image, starts the full stack (app, MongoDB and seed) with Docker Compose, and runs [scripts/smoke-test.sh](scripts/smoke-test.sh). The smoke test checks the pages, the public and admin APIs, server-side validation, that a new report is saved and its email stays hidden, and that the CampusFind data was loaded.
+2. **Publish Docker image:** after the tests pass on `main`, the app image is pushed to GitHub Container Registry as `ghcr.io/hira493/lost-and-found` (tags `latest` and the short commit id).
+
+Run the same smoke test locally while the containers are running (`SKIP_WRITE=1` skips the test that posts a report):
+
+```sh
+SKIP_WRITE=1 bash scripts/smoke-test.sh
+```
+
 ## Cloud deployment
 
 Deploy the container from the included `Dockerfile` to a container platform. Configure `MONGODB_URI` with a private/secured MongoDB Atlas connection string (or other managed MongoDB URI), `MONGODB_DATABASE`, `PORT` as required by the platform, and a strong `ADMIN_TOKEN` using the platform's secret manager. Restrict database network access to the application, enable HTTPS at the platform ingress, and configure health monitoring against the app endpoint before making it public.

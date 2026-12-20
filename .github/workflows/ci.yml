@@ -1,0 +1,86 @@
+# CI/CD pipeline for CampusFind
+#
+# CI (every push and pull request to main):
+#   1. install dependencies and check the JavaScript syntax
+#   2. build the Docker image from the Dockerfile
+#   3. start the full stack (app + MongoDB + seed) with Docker Compose
+#   4. run the smoke tests in scripts/smoke-test.sh
+#
+# CD (only on a push to main, after CI passes):
+#   5. publish the app image to GitHub Container Registry (ghcr.io)
+
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check public/app.js
+          node --check public/admin.js
+
+      - name: Check the Docker Compose file
+        run: docker compose config --quiet
+
+      - name: Build and start the containers
+        run: docker compose up --build -d
+
+      - name: Show the containers
+        run: docker compose ps -a
+
+      - name: Run the smoke tests
+        run: bash scripts/smoke-test.sh
+
+      - name: Show logs if something failed
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the containers
+        if: always()
+        run: docker compose down -v
+
+  publish:
+    name: Publish Docker image
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build, tag and push the image
+        run: |
+          IMAGE="ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
+          docker build -t "$IMAGE:latest" -t "$IMAGE:${GITHUB_SHA::7}" .
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:${GITHUB_SHA::7}"
+          echo "Published $IMAGE:latest and $IMAGE:${GITHUB_SHA::7}"

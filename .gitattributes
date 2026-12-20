@@ -1,0 +1,5 @@
+# Shell scripts and pipeline files must keep Linux line endings (they run on Linux)
+*.sh text eol=lf
+Jenkinsfile text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf

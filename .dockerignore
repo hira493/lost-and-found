@@ -2,3 +2,13 @@ node_modules
 .git
 .env
 npm-debug.log*
+docs
+test
+k8s
+infra
+monitoring
+jenkins
+database
+scripts
+.github
+*.md

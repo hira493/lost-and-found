@@ -11,14 +11,17 @@ set -euo pipefail
 RG="${RG:-campusfind-rg}"
 VM="${VM:-campusfind-vm}"
 ADMIN_USER="${ADMIN_USER:-azureuser}"
-MY_IP="${MY_IP:-$(curl -s https://api.ipify.org)}"   # SSH and Jenkins are opened only to this IP
+MY_IP="${MY_IP:-$(curl -s https://api.ipify.org)}"   # SSH and Grafana are opened only to this IP
 
-# --- Pick a region and VM size that this subscription can really use ---
-# Student subscriptions allow only some regions (Azure Policy), and a size can be
-# sold out in a region. We want 2 vCPUs and 8 GB RAM (4 GB at least) for
-# k3s + Jenkins + monitoring.
+# Your own public key in SSH_PUBKEY, or a key pair is created in ~/.ssh of this machine.
+if [ -n "${SSH_PUBKEY:-}" ]; then KEY_ARGS=(--ssh-key-values "$SSH_PUBKEY"); else KEY_ARGS=(--generate-ssh-keys); fi
+
+# --- Find a region + VM size this subscription can really use, then create the VM ---
+# Student subscriptions allow only some regions (Azure Policy), have a core quota per
+# VM family, and a size can be sold out in a region. So we list every size that has
+# 2 vCPUs, no restriction and free quota, and try them in order until one works.
 PREFERRED_LOCATIONS="centralindia uaenorth indiasouthcentral southindia malaysiawest koreacentral southeastasia eastasia westeurope eastus"
-PREFERRED_SIZES="Standard_B2ms Standard_B2as_v2 Standard_D2as_v5 Standard_D2s_v5 Standard_D2as_v6 Standard_D2s_v6 Standard_D2ads_v6 Standard_D2s_v3"
+PREFERRED_SIZES="Standard_B2ms Standard_B2as_v2 Standard_D2as_v5 Standard_D2s_v5 Standard_D2as_v6 Standard_D2s_v6 Standard_D2s_v3 Standard_B2s Standard_B2als_v2 Standard_B2ls_v2"
 
 ALLOWED=$(az policy assignment list --query "[].parameters.listOfAllowedLocations.value[]" -o tsv 2>/dev/null | tr '[:upper:]' '[:lower:]' | sort -u || true)
 if [ -n "${LOCATION:-}" ]; then
@@ -32,53 +35,62 @@ else
   CANDIDATES="$PREFERRED_LOCATIONS"
 fi
 
-# sizes with 2 vCPUs and the given RAM that have no restriction for this subscription
-sizes_with() {  # location memoryGB
-  az vm list-skus --location "$1" --resource-type virtualMachines \
-    --query "[?length(restrictions)==\`0\` && capabilities[?name=='vCPUs' && value=='2'] && capabilities[?name=='MemoryGB' && value=='$2']].name" \
-    -o tsv 2>/dev/null || true
+# Prints "size" lines for one region, best first: 8 GB before 4 GB, preferred sizes first.
+usable_sizes() {
+  local loc=$1
+  # VM families with at least 2 free cores, plus the total regional core quota
+  local quota
+  quota=$(az vm list-usage --location "$loc" --query "[].[name.value, limit, currentValue]" -o tsv 2>/dev/null) || return 0
+  local regional_free
+  regional_free=$(echo "$quota" | awk '$1=="cores"{print $2-$3}')
+  [ "${regional_free:-0}" -ge 2 ] || return 0
+  local families
+  families=$(echo "$quota" | awk '$2-$3>=2{print $1}')
+  # unrestricted sizes with 2 vCPUs: name family memoryGB
+  az vm list-skus --location "$loc" --resource-type virtualMachines \
+    --query "[?length(restrictions)==\`0\` && capabilities[?name=='vCPUs' && value=='2']].[name, family, capabilities[?name=='MemoryGB'].value | [0]]" \
+    -o tsv 2>/dev/null |
+  awk -v fams="$families" -v pref="$PREFERRED_SIZES" '
+    BEGIN { n=split(fams, f, "\n"); for (i=1;i<=n;i++) ok[f[i]]=1
+            m=split(pref, p, " "); for (i=1;i<=m;i++) rank[p[i]]=i }
+    ok[$2] && ($3=="8" || $3=="4") && $1 !~ /Promo/ && $1 !~ /^Standard_[A-Za-z]+[0-9]+[a-z]*p/ && $1 !~ /^Standard_DC|^Standard_EC/ {
+      r = ($1 in rank) ? rank[$1] : 50
+      print ($3=="8" ? 0 : 100) + r, $1 }' |
+  sort -n | awk '{print $2}' | head -4
 }
 
-LOCATION_FOUND=""; SIZE_FOUND=""
+az group create --name "$RG" --location "$(echo $CANDIDATES | awk '{print $1}')" --output none
+
+CREATED=""
 for loc in $CANDIDATES; do
-  echo "Checking VM sizes in $loc ..."
-  for mem in 8 4; do
-    AVAILABLE=$(sizes_with "$loc" "$mem")
-    [ -z "$AVAILABLE" ] && continue
-    for size in ${SIZE:-$PREFERRED_SIZES}; do
-      if echo "$AVAILABLE" | grep -qx "$size"; then LOCATION_FOUND=$loc; SIZE_FOUND=$size; break 3; fi
-    done
-    if [ -z "${SIZE:-}" ]; then   # none of the preferred ones: take any 2 vCPU size with this RAM
-      LOCATION_FOUND=$loc; SIZE_FOUND=$(echo "$AVAILABLE" | grep -v -E 'Promo|^Standard_[A-Za-z]+[0-9]+[a-z]*p' | head -1)
-      [ -n "$SIZE_FOUND" ] && break 2
+  echo "Checking quota and VM sizes in $loc ..."
+  SIZES=$(usable_sizes "$loc")
+  if [ -z "$SIZES" ]; then echo "  no usable 2 vCPU size in $loc"; continue; fi
+  for size in $SIZES; do
+    echo "  trying $size in $loc ..."
+    # Password login is disabled: only the SSH key can log in.
+    if az vm create \
+        --resource-group "$RG" --name "$VM" --location "$loc" \
+        --image Ubuntu2204 --size "$size" \
+        --admin-username "$ADMIN_USER" \
+        --authentication-type ssh "${KEY_ARGS[@]}" \
+        --vnet-name "$VM-vnet-$loc" --subnet default \
+        --nsg "$VM-nsg-$loc" --nsg-rule NONE \
+        --public-ip-address "$VM-ip-$loc" --public-ip-sku Standard \
+        --custom-data infra/vm-setup.sh \
+        --output table 2> /tmp/vm-create.err; then
+      CREATED=yes; LOCATION=$loc; SIZE=$size; break 2
     fi
+    echo "  failed: $(grep -o -E '(SkuNotAvailable|QuotaExceeded|RequestDisallowedByPolicy|[A-Za-z]+Error)[^.]*' /tmp/vm-create.err | head -1)"
   done
-  echo "  nothing suitable in $loc"
 done
-if [ -z "$SIZE_FOUND" ]; then
-  echo "No suitable VM size found. Try: LOCATION=<region> SIZE=<size> bash infra/azure-create-vm.sh" >&2
+if [ -z "$CREATED" ]; then
+  echo "Could not create a VM in any allowed region. See /tmp/vm-create.err" >&2
   exit 1
 fi
-LOCATION=$LOCATION_FOUND; SIZE=$SIZE_FOUND
-echo "Using region $LOCATION and size $SIZE"
+echo "Created $VM ($SIZE) in $LOCATION"
 
-az group create --name "$RG" --location "$LOCATION" --output table
-
-# Password login is disabled. Give your own public key in SSH_PUBKEY, or a key pair
-# is created in ~/.ssh of the machine running this script.
-if [ -n "${SSH_PUBKEY:-}" ]; then KEY_ARGS=(--ssh-key-values "$SSH_PUBKEY"); else KEY_ARGS=(--generate-ssh-keys); fi
-
-az vm create \
-  --resource-group "$RG" --name "$VM" \
-  --image Ubuntu2204 --size "$SIZE" \
-  --admin-username "$ADMIN_USER" \
-  --authentication-type ssh "${KEY_ARGS[@]}" \
-  --public-ip-sku Standard \
-  --nsg-rule NONE \
-  --custom-data infra/vm-setup.sh \
-  --output table
-
-NSG="${VM}NSG"
+NSG="$VM-nsg-$LOCATION"
 rule() {  # name priority port source
   az network nsg rule create --resource-group "$RG" --nsg-name "$NSG" \
     --name "$1" --priority "$2" --destination-port-ranges "$3" \

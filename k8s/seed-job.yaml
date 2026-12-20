@@ -1,0 +1,35 @@
+# One-time Job: loads the CampusFind sample data (users + items) into MongoDB.
+# Safe to run again: it skips loading if the data is already there.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: campusfind-seed
+  namespace: campusfind
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: seed
+          image: mongo:7
+          command:
+            - mongosh
+            - mongodb://mongo:27017/
+            - --quiet
+            - --eval
+            - |
+              if (db.getSiblingDB('campusfind').users.countDocuments() === 0) {
+                load('/campusfind/seed.js');
+                load('/campusfind/add_data.js');
+              } else {
+                print('CampusFind data already loaded - skipping seed.');
+              }
+          volumeMounts:
+            - name: scripts
+              mountPath: /campusfind
+      volumes:
+        - name: scripts
+          configMap:
+            name: campusfind-seed-scripts

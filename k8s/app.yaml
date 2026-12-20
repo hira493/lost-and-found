@@ -1,0 +1,80 @@
+# CampusFind web app: a Deployment with 2 replicas behind a LoadBalancer Service.
+#  - self-healing: liveness/readiness probes + the ReplicaSet recreates deleted pods
+#  - rolling update: new pods start before old ones stop (no downtime);
+#    "kubectl rollout undo" rolls back to the previous version
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: campusfind-app
+  namespace: campusfind
+  labels: { app: campusfind-app }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels: { app: campusfind-app }
+  template:
+    metadata:
+      labels: { app: campusfind-app }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000          # the unprivileged "node" user from the image
+      containers:
+        - name: app
+          image: ghcr.io/hira493/lost-and-found:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: PORT
+              value: "3000"
+            - name: MONGODB_URI
+              value: mongodb://mongo:27017/
+            - name: MONGODB_DATABASE
+              value: lost_and_found
+            - name: ADMIN_TOKEN            # comes from a Secret, never from Git
+              valueFrom:
+                secretKeyRef:
+                  name: campusfind-secrets
+                  key: ADMIN_TOKEN
+          readinessProbe:                  # send traffic only when the DB answers
+            httpGet: { path: /readyz, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:                   # restart the container if it hangs
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 100m, memory: 96Mi }
+            limits:   { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: campusfind-app
+  namespace: campusfind
+  labels: { app: campusfind-app }
+spec:
+  type: LoadBalancer         # public IP on Azure (k3s ServiceLB or AKS load balancer)
+  selector: { app: campusfind-app }
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

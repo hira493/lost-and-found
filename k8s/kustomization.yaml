@@ -1,0 +1,11 @@
+# Apply everything with:   kubectl apply -k k8s/
+# Easiest: run  bash scripts/k8s-deploy.sh  (it also creates the seed ConfigMap
+# and checks the Secret, which is created separately - see secret.example.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - mongo.yaml
+  - seed-job.yaml
+  - app.yaml
+  - hpa.yaml

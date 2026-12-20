@@ -9,11 +9,38 @@
 set -euo pipefail
 
 RG="${RG:-campusfind-rg}"
-LOCATION="${LOCATION:-centralindia}"
 VM="${VM:-campusfind-vm}"
-SIZE="${SIZE:-Standard_B2ms}"          # 2 vCPU, 8 GB RAM: enough for k3s + Jenkins + monitoring
 ADMIN_USER="${ADMIN_USER:-azureuser}"
 MY_IP="${MY_IP:-$(curl -s https://api.ipify.org)}"   # SSH and Jenkins are opened only to this IP
+
+# --- Pick a region and VM size that this subscription can really use ---
+# Student subscriptions allow only some regions (Azure Policy), and a size can be
+# sold out in a region. We want 2 vCPUs and 8 GB RAM for k3s + Jenkins + monitoring.
+PREFERRED_LOCATIONS="centralindia southindia uaenorth eastasia southeastasia westeurope northeurope eastus eastus2 westus2"
+PREFERRED_SIZES="Standard_B2ms Standard_B2as_v2 Standard_D2as_v5 Standard_D2s_v5 Standard_D2s_v3 Standard_B2s"
+
+ALLOWED=$(az policy assignment list --query "[].parameters.listOfAllowedLocations.value[]" -o tsv 2>/dev/null | tr '[:upper:]' '[:lower:]' | sort -u || true)
+CANDIDATES=""
+for loc in ${LOCATION:-$PREFERRED_LOCATIONS}; do
+  if [ -z "$ALLOWED" ] || echo "$ALLOWED" | grep -qx "$loc"; then CANDIDATES="$CANDIDATES $loc"; fi
+done
+[ -n "$ALLOWED" ] && echo "Regions allowed by the subscription policy: $(echo $ALLOWED)"
+
+LOCATION_FOUND=""; SIZE_FOUND=""
+for loc in $CANDIDATES; do
+  echo "Checking VM sizes in $loc ..."
+  AVAILABLE=$(az vm list-skus --location "$loc" --resource-type virtualMachines \
+              --query "[?length(restrictions)==\`0\`].name" -o tsv 2>/dev/null || true)
+  for size in ${SIZE:-$PREFERRED_SIZES}; do
+    if echo "$AVAILABLE" | grep -qx "$size"; then LOCATION_FOUND=$loc; SIZE_FOUND=$size; break 2; fi
+  done
+done
+if [ -z "$LOCATION_FOUND" ]; then
+  echo "No suitable VM size found. Try: LOCATION=<region> SIZE=<size> bash infra/azure-create-vm.sh" >&2
+  exit 1
+fi
+LOCATION=$LOCATION_FOUND; SIZE=$SIZE_FOUND
+echo "Using region $LOCATION and size $SIZE"
 
 az group create --name "$RG" --location "$LOCATION" --output table
 

@@ -1,0 +1,45 @@
+# Jenkins Configuration as Code (JCasC): the whole Jenkins setup as a file,
+# loaded at start-up, so nothing is clicked by hand in the setup wizard.
+# The admin password comes from an environment variable on the VM, never from Git.
+jenkins:
+  systemMessage: "CampusFind CI/CD - builds, tests and deploys to Kubernetes on Azure"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: ${JENKINS_URL}
+
+jobs:
+  - script: >
+      pipelineJob('campusfind') {
+        description('CampusFind: unit tests, Docker build, integration test, push and deploy to Kubernetes')
+        properties {
+          pipelineTriggers {
+            triggers {
+              githubPush()
+              pollSCM { scmpoll_spec('H/5 * * * *') }
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://github.com/hira493/lost-and-found.git') }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }

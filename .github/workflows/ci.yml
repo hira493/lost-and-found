@@ -25,10 +25,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -72,7 +72,7 @@ jobs:
       packages: write
     steps:
       - name: Check out the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Log in to GitHub Container Registry
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
@@ -80,7 +80,13 @@ jobs:
       - name: Build, tag and push the image
         run: |
           IMAGE="ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
-          docker build -t "$IMAGE:latest" -t "$IMAGE:${GITHUB_SHA::7}" .
-          docker push "$IMAGE:latest"
-          docker push "$IMAGE:${GITHUB_SHA::7}"
+          # The source label links the image to this repository in GitHub Packages
+          docker build \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            -t "$IMAGE:latest" -t "$IMAGE:${GITHUB_SHA::7}" .
+          # Retry a push that the registry briefly refuses
+          push() { for i in 1 2 3; do docker push "$1" && return 0; echo "Push failed, retrying in 10s"; sleep 10; done; return 1; }
+          push "$IMAGE:${GITHUB_SHA::7}"
+          push "$IMAGE:latest"
           echo "Published $IMAGE:latest and $IMAGE:${GITHUB_SHA::7}"

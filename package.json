@@ -5,7 +5,8 @@
   "description": "A minimal Lost and Found reporting app backed by MongoDB",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20.19"

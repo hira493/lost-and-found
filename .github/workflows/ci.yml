@@ -1,7 +1,7 @@
 # CI/CD pipeline for CampusFind
 #
 # CI (every push and pull request to main):
-#   1. install dependencies and check the JavaScript syntax
+#   1. install dependencies, check the JavaScript syntax, run the unit tests
 #   2. build the Docker image from the Dockerfile
 #   3. start the full stack (app + MongoDB + seed) with Docker Compose
 #   4. run the smoke tests in scripts/smoke-test.sh
@@ -41,6 +41,9 @@ jobs:
           node --check server.js
           node --check public/app.js
           node --check public/admin.js
+
+      - name: Run unit tests
+        run: npm test
 
       - name: Check the Docker Compose file
         run: docker compose config --quiet

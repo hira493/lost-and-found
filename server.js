@@ -210,9 +210,21 @@ async function handleRequest(request, response) {
       throw Object.assign(new Error("Enter a valid email address"), { status: 400 });
     }
     const eventDate = text(body.eventDate, "Date", 10);
-    if (eventDate && !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
-      throw Object.assign(new Error("Date must use YYYY-MM-DD format"), { status: 400 });
-    }
+
+if (eventDate) {
+  const parsedDate = new Date(`${eventDate}T00:00:00.000Z`);
+
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(eventDate) ||
+    Number.isNaN(parsedDate.getTime()) ||
+    parsedDate.toISOString().slice(0, 10) !== eventDate
+  ) {
+    throw Object.assign(
+      new Error("Date must be a valid date in YYYY-MM-DD format"),
+      { status: 400 }
+    );
+  }
+}
     const item = {
       type: body.type,
       title: text(body.title, "Item name", 100, true),

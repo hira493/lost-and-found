@@ -1,7 +1,17 @@
 # Lost and Found
 
 A small community lost-and-found board built with Node.js, MongoDB, and browser-native JavaScript. Users can post lost or found item reports, attach a photo, and submit a claim on an open found item. Administrators can review reports and claims and update item status.
+## Project Overview
 
+Lost and Found is a web-based platform designed to help people report and recover lost belongings. It provides a central place where users can browse reported items, submit lost or found reports, and make claims on found belongings.
+
+### Key Features
+
+- **Lost Item Reporting:** Users can submit details about items they have lost.
+- **Found Item Reporting:** Users can publish information about belongings they have found.
+- **Photo Attachments:** Reports can include photographs to help identify belongings.
+- **Claim Submission:** Users can submit claims for found items.
+- **Administrative Management:** Administrators can review reports and manage item statuses.
 ## Requirements
 
 - Node.js 20.19+

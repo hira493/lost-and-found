@@ -142,7 +142,9 @@ describe("HTTP API", () => {
   test("POST /api/items rejects a bad date format (400)", async () => {
     assert.equal((await post({ ...valid, eventDate: "01/12/2026" })).status, 400);
   });
-
+  test("POST /api/items rejects an impossible calendar date (400)", async () => {
+    assert.equal((await post({ ...valid, eventDate: "2026-15-40" })).status, 400);
+  });
   test("admin API refuses requests without the token (401)", async () => {
     assert.equal((await fetch(`${base}/api/admin/items`)).status, 401);
   });

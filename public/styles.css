@@ -73,7 +73,7 @@ svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColo
 .site-header { position: sticky; top: 0; z-index: 20; background: rgba(255, 255, 255, .88); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
 .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1200px; height: 68px; margin: 0 auto; padding: 0 24px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
-.brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, var(--primary), #7c3aed); color: var(--white); box-shadow: 0 6px 14px -6px rgba(79, 70, 229, .7); }
+.brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, var(--primary), #ed933a); color: var(--white); box-shadow: 0 6px 14px -6px rgba(79, 70, 229, .7); }
 .brand-mark svg { width: 20px; height: 20px; stroke-width: 2.4; }
 .brand-text { display: flex; flex-direction: column; font-size: 18px; font-weight: 800; line-height: 1.1; letter-spacing: -.4px; }
 .brand-text small { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; }

@@ -8,7 +8,7 @@ jenkins:
     local:
       allowsSignup: false
       users:
-        - id: admin
+        - id: hira
           password: ${JENKINS_ADMIN_PASSWORD}
   authorizationStrategy:
     loggedInUsersCanDoAnything:

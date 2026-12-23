@@ -6,3 +6,6 @@ kubeconfig*
 *.pem
 *.key
 .azure/
+# report and submission files, kept out of Git
+docs/
+submission/

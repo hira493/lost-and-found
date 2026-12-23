@@ -38,4 +38,4 @@ Environment="JAVA_OPTS=-Djava.awt.headless=true -Djenkins.install.runSetupWizard
 CONF
 systemctl daemon-reload
 systemctl restart jenkins
-echo "Jenkins: http://${PUBLIC_IP:-<vm-ip>}:8080  user: admin  (password: sudo cat /etc/jenkins-admin.env)"
+echo "Jenkins: http://${PUBLIC_IP:-<vm-ip>}:8080  user: hira  (password: sudo cat /etc/jenkins-admin.env)"

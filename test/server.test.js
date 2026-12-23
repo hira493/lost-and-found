@@ -105,7 +105,7 @@ describe("HTTP API", () => {
   test("GET /healthz returns ok", async () => {
     const res = await fetch(`${base}/healthz`);
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { status: "okk" });
+    assert.deepEqual(await res.json(), { status: "ok" });
   });
 
   test("GET / serves the CampusFind page with a security policy", async () => {

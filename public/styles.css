@@ -135,7 +135,7 @@ svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColo
 .card-body { display: flex; flex: 1; flex-direction: column; padding: 18px 20px 20px; }
 .item-category { margin: 0 0 4px; color: var(--primary); font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
 .item-title { margin: 0 0 8px; font-size: 19px; letter-spacing: -.3px; }
-.item-description { display: -webkit-box; overflow: hidden; margin: 0 0 14px; color: var(--muted); font-size: 14px; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.item-description { display: -webkit-box; overflow: hidden; margin: 0 0 14px; color: var(--muted); font-size: 14px; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; }
 .item-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: auto; margin-bottom: 16px; color: var(--muted); font-size: 13px; }
 .item-meta span, .item-meta a { display: inline-flex; align-items: center; gap: 5px; }
 .item-meta svg { width: 15px; height: 15px; }
